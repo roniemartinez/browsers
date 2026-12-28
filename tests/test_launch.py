@@ -31,28 +31,29 @@ These tests are based on what browsers exists in Github Actions virtual environm
         ),
     ),
 )
-@mock.patch.object(browsers, "_launch")
+@mock.patch.object(browsers, "subprocess")
 def test_launch(mock_launch: mock.MagicMock, chrome_path: str) -> None:
     browsers.launch("chrome", url="https://github.com/roniemartinez/browsers")
-    mock_launch.assert_called_with("chrome", chrome_path, [], "https://github.com/roniemartinez/browsers")
+    mock_launch.Popen.assert_called_once_with([chrome_path, "https://github.com/roniemartinez/browsers"], cwd=None)
 
 
 @pytest.mark.skipif(sys.platform != "darwin" or os.getenv("GITHUB_ACTIONS") != "true", reason="github-actions-only")
-@mock.patch.object(browsers, "_launch")
+@mock.patch.object(browsers, "subprocess")
 def test_launch_chrome_test(mock_launch: mock.MagicMock) -> None:
     browsers.launch("chrome-test", url="https://github.com/roniemartinez/browsers")
-    mock_launch.assert_called_with(
-        "chrome-test",
-        "/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
-        [],
-        "https://github.com/roniemartinez/browsers",
+    mock_launch.Popen.assert_called_once_with(
+        [
+            "/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+            "https://github.com/roniemartinez/browsers",
+        ],
+        cwd=None,
     )
 
 
-@mock.patch.object(browsers, "_launch")
+@mock.patch.object(browsers, "subprocess")
 def test_launch_no_browser(mock_launch: mock.MagicMock) -> None:
     browsers.launch("hello", url="https://github.com/roniemartinez/browsers")
-    mock_launch.assert_not_called()
+    mock_launch.Popen.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -88,5 +89,5 @@ def test_launch_no_browser(mock_launch: mock.MagicMock) -> None:
 def test_firefox_command_construction(
     mock_popen: mock.MagicMock, args: list[str], url: str | None, expected_command: list[str]
 ) -> None:
-    browsers._launch("firefox", "/usr/bin/firefox", args, url)
-    mock_popen.assert_called_once_with(expected_command)
+    browsers._launch("firefox", ("/usr/bin/firefox",), args, url)
+    mock_popen.assert_called_once_with(expected_command, cwd=None)

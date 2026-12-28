@@ -34,6 +34,10 @@ def browsers() -> Iterator[Browser]:
         )
 
 
+def _matches(info: Browser, browser: str, version: str) -> bool:
+    return info["browser_type"] == browser and fnmatch.fnmatch(info["version"], version)
+
+
 def get(browser: str, version: str = "*") -> Browser | None:
     """
     Returns the information for the provided browser key.
@@ -44,7 +48,7 @@ def get(browser: str, version: str = "*") -> Browser | None:
     :return: Dictionary containing "path", "display_name" and "version".
     """
     for b in browsers():
-        if b["browser_type"] == browser and fnmatch.fnmatch(b["version"], version):
+        if _matches(b, browser, version):
             return b
     return None
 
@@ -70,16 +74,21 @@ def launch(
     if args is None:
         args = []
 
-    if b := get(browser, version):
-        return _launch(browser, b["path"], args, url)
+    if sys.platform == "linux":
+        # Keep the desktop entry's env prefix and working directory for launch.
+        for command in linux.commands():
+            if _matches(command.browser, browser, version):
+                return _launch(browser, command.argv, args, url, command.cwd)
+    elif b := get(browser, version):
+        return _launch(browser, (b["path"],), args, url)
 
     logger.info("Cannot find browser '%s'", browser)
     return None
 
 
 def _launch(
-    browser: str, path: str, args: Sequence[str], url: str | None = None
-) -> subprocess.Popen:  # pragma: no cover
+    browser: str, argv: tuple[str, ...], args: Sequence[str], url: str | None = None, cwd: str | None = None
+) -> subprocess.Popen:
     url_arg = []
 
     if browser == "firefox" and url is not None:  # NOTE: this does not happen on firefox-developer and firefox-nightly
@@ -93,8 +102,8 @@ def _launch(
     if browser.startswith("safari"):
         if args:
             logger.warning("Safari does not accept command line arguments. %s will be ignored.", str(args))
-        command = ["open", "--wait-apps", "--new", "--fresh", "-a", path, *url_arg]
+        command = ["open", "--wait-apps", "--new", "--fresh", "-a", *argv, *url_arg]
     else:
-        command = [path, *url_arg, *args]
+        command = [*argv, *url_arg, *args]
 
-    return subprocess.Popen(command)
+    return subprocess.Popen(command, cwd=cwd)
