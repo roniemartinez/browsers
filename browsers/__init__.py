@@ -5,9 +5,9 @@ import sys
 from collections.abc import Iterator, Sequence
 
 from . import linux, osx, windows
-from .common import Browser
+from .common import Browser, BrowserEngine
 
-__all__ = ["Browser", "browsers", "get", "launch"]
+__all__ = ["Browser", "BrowserEngine", "browsers", "get", "launch"]
 
 logging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -40,7 +40,7 @@ def get(browser: str, version: str = "*") -> Browser | None:
     :param browser: Any of "chrome", "chrome-canary", "firefox", "firefox-developer", "firefox-nightly", "opera", ...
                     see LINUX_DESKTOP_ENTRY_LIST, OSX_BROWSER_BUNDLE_LIST and WINDOWS_REGISTRY_BROWSER_NAMES for values
     :param version: Version string (supports wildcard, e.g. 100.*)
-    :return: Dictionary containing "path", "display_name" and "version".
+    :return: Browser details, including the engine family, or None if no browser matches.
     """
     for b in browsers():
         if b["browser_type"] == browser and fnmatch.fnmatch(b["version"], version):

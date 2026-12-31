@@ -5,7 +5,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 
-from .common import Browser
+from .common import Browser, _get_engine
 
 OSX_BROWSER_BUNDLE_LIST = (
     # browser name, bundle ID, version string
@@ -105,6 +105,7 @@ def _get_browser_info(app_dir: str, browser: str, plist: dict, version_string: s
         path=executable if not browser.startswith("safari") else app_dir,
         display_name=display_name,
         version=version,
+        engine=_get_engine(browser),
     )
 
 

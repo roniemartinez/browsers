@@ -8,7 +8,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 
-from .common import Browser
+from .common import Browser, _get_engine
 
 IGNORE_LIST = ("kfmclient",)
 
@@ -114,5 +114,9 @@ def browsers() -> Iterator[Browser]:  # type: ignore[return]
                         version = match[0]
 
                     yield Browser(
-                        browser_type=browser_type, path=executable_path, display_name=display_name, version=version
+                        browser_type=browser_type,
+                        path=executable_path,
+                        display_name=display_name,
+                        version=version,
+                        engine=_get_engine(browser_type),
                     )

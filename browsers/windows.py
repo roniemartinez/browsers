@@ -6,7 +6,7 @@ import sys
 from collections.abc import Iterator
 from ctypes import wintypes
 
-from .common import Browser
+from .common import Browser, _get_engine
 
 WINDOWS_REGISTRY_BROWSER_NAMES = {
     "Ablaze Floorp": "floorp",
@@ -71,8 +71,10 @@ def _win32_browsers_from_registry(tree: int, access: int) -> Iterator[Browser]: 
                     except (OSError, AttributeError, TypeError, ValueError, IndexError):  # pragma: no cover
                         continue
 
+                    browser_type = WINDOWS_REGISTRY_BROWSER_NAMES.get(display_name, "unknown")
                     yield Browser(
-                        browser_type=WINDOWS_REGISTRY_BROWSER_NAMES.get(display_name, "unknown"),
+                        browser_type=browser_type,
+                        engine=_get_engine(browser_type),
                         path=cmd,
                         display_name=display_name,
                         version=_get_file_version(cmd),

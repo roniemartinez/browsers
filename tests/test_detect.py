@@ -8,6 +8,7 @@ from unittest.mock import ANY
 import pytest
 
 import browsers
+from browsers.common import _get_engine
 
 """
 These tests are based on what browsers exists in Github Actions virtual environments.
@@ -51,6 +52,7 @@ def test_browsers(browser: str) -> None:
             "chrome",
             {
                 "browser_type": "chrome",
+                "engine": "chromium",
                 "display_name": "Google Chrome",
                 "path": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
                 "version": ANY,
@@ -62,6 +64,7 @@ def test_browsers(browser: str) -> None:
             "chrome-test",
             {
                 "browser_type": "chrome-test",
+                "engine": "chromium",
                 "display_name": "Google Chrome for Testing",
                 "path": "/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
                 "version": ANY,
@@ -75,6 +78,7 @@ def test_browsers(browser: str) -> None:
             "firefox",
             {
                 "browser_type": "firefox",
+                "engine": "gecko",
                 "display_name": "Firefox",
                 "path": "/Applications/Firefox.app/Contents/MacOS/firefox",
                 "version": ANY,
@@ -86,6 +90,7 @@ def test_browsers(browser: str) -> None:
             "safari",
             {
                 "browser_type": "safari",
+                "engine": "webkit",
                 "display_name": "Safari",
                 "path": "/Applications/Safari.app",
                 "version": ANY,
@@ -97,6 +102,7 @@ def test_browsers(browser: str) -> None:
             "msedge",
             {
                 "browser_type": "msedge",
+                "engine": "chromium",
                 "display_name": "Microsoft Edge",
                 "path": "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
                 "version": ANY,
@@ -108,6 +114,7 @@ def test_browsers(browser: str) -> None:
             "chrome",
             {
                 "browser_type": "chrome",
+                "engine": "chromium",
                 "display_name": "Google Chrome",
                 "path": "/usr/bin/google-chrome-stable",
                 "version": ANY,
@@ -119,6 +126,7 @@ def test_browsers(browser: str) -> None:
             "firefox",
             {
                 "browser_type": "firefox",
+                "engine": "gecko",
                 "display_name": "Firefox Web Browser",
                 "path": "/usr/bin/firefox",
                 "version": ANY,
@@ -130,6 +138,7 @@ def test_browsers(browser: str) -> None:
             "chrome",
             {
                 "browser_type": "chrome",
+                "engine": "chromium",
                 "display_name": "Google Chrome",
                 "path": r"C:\Program Files\Google\Chrome\Application\chrome.exe",
                 "version": ANY,
@@ -141,6 +150,7 @@ def test_browsers(browser: str) -> None:
             "firefox",
             {
                 "browser_type": "firefox",
+                "engine": "gecko",
                 "display_name": "Mozilla Firefox",
                 "path": r"C:\Program Files\Mozilla Firefox\firefox.exe",
                 "version": ANY,
@@ -152,6 +162,7 @@ def test_browsers(browser: str) -> None:
             "msedge",
             {
                 "browser_type": "msedge",
+                "engine": "chromium",
                 "display_name": "Microsoft Edge",
                 "path": r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
                 "version": ANY,
@@ -167,3 +178,20 @@ def test_get(naive: bool, browser: str, details: dict) -> None:
 
     with unittest.mock.patch("subprocess.getoutput", **kwargs):
         assert browsers.get(browser) == details
+
+
+@pytest.mark.parametrize(
+    "browser,engine",
+    [
+        ("chrome-canary", "chromium"),
+        ("msedge-dev", "chromium"),
+        ("opera-gx", "chromium"),
+        ("ungoogled-chromium", "chromium"),
+        ("firefox-nightly", "gecko"),
+        ("safari-technology-preview", "webkit"),
+        ("pale-moon", "unknown"),
+        ("unknown", "unknown"),
+    ],
+)
+def test_browser_engine(browser: str, engine: browsers.BrowserEngine) -> None:
+    assert _get_engine(browser) == engine
