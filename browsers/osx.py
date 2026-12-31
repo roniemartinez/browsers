@@ -4,6 +4,8 @@ import plistlib
 import subprocess
 import sys
 from collections.abc import Iterator
+from pathlib import Path
+from xml.parsers.expat import ExpatError
 
 from .common import Browser
 
@@ -89,6 +91,57 @@ def browsers() -> Iterator[Browser]:  # type: ignore[return]
                     yield _get_browser_info(app_dir, browser, plist, version_string)
             except (OSError, plistlib.InvalidFileException):
                 continue
+
+
+def get_default() -> Browser | None:
+    """Ask NSWorkspace for the app bundle that handles web links."""
+    script = """
+        ObjC.import("AppKit")
+        function run(argv) {
+            const url = $.NSURL.URLWithString(argv[0])
+            const app = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL(url)
+            return app.isNil() ? "" : app.path.js
+        }
+    """
+    try:
+        for scheme in ("https:", "http:"):
+            app_dir = subprocess.check_output(
+                ["/usr/bin/osascript", "-l", "JavaScript", "-e", script, scheme],
+                stderr=subprocess.DEVNULL,
+                text=True,
+                timeout=5,
+            ).rstrip("\n")
+            if app_dir:
+                return _browser_from_app(app_dir)
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return None
+    return None
+
+
+def _browser_from_app(app_dir: str) -> Browser | None:
+    # Read the selected app directly, even if Spotlight has not indexed it.
+    app = Path(app_dir)
+    plist_path = app / "Contents" / "Info.plist"
+    if not app.is_absolute() or not plist_path.is_file():
+        return None
+    try:
+        with plist_path.open("rb") as f:
+            plist = plistlib.load(f)
+        bundle_id = plist["CFBundleIdentifier"].casefold()
+        name = plist["CFBundleExecutable"]
+        executable = app / "Contents" / "MacOS" / name
+        if executable.name != name or not executable.is_file() or not os.access(executable, os.X_OK):
+            return None
+        if not executable.resolve(strict=True).is_relative_to(app.resolve(strict=True)):
+            return None
+        for browser, identifier, version_string in OSX_BROWSER_BUNDLE_LIST:
+            if identifier.casefold() == bundle_id:
+                info = _get_browser_info(app_dir, browser, plist, version_string)
+                if isinstance(info["display_name"], str) and isinstance(info["version"], str):
+                    return info
+    except (OSError, ValueError, ExpatError, LookupError, AttributeError, TypeError, RuntimeError):
+        return None
+    return None
 
 
 def _get_browser_info(app_dir: str, browser: str, plist: dict, version_string: str) -> Browser:

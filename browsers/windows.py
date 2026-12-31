@@ -5,8 +5,16 @@ import shlex
 import sys
 from collections.abc import Iterator
 from ctypes import wintypes
+from pathlib import PureWindowsPath
 
 from .common import Browser
+
+ASSOCF_INIT_IGNOREUNKNOWN = 0x0400
+ASSOCF_IS_PROTOCOL = 0x1000
+ASSOCSTR_EXECUTABLE = 2
+ASSOCSTR_FRIENDLYAPPNAME = 4
+ASSOCSTR_PROGID = 20
+HRESULT_NO_ASSOCIATION = 0x80070483  # HRESULT_FROM_WIN32(ERROR_NO_ASSOCIATION)
 
 WINDOWS_REGISTRY_BROWSER_NAMES = {
     "Ablaze Floorp": "floorp",
@@ -15,6 +23,7 @@ WINDOWS_REGISTRY_BROWSER_NAMES = {
     "Brave Beta": "brave-beta",
     "Brave Nightly": "brave-nightly",
     "Chromium": "chromium",
+    "Firefox": "firefox",
     "Firefox Developer Edition": "firefox-developer",
     "Firefox Nightly": "firefox-nightly",
     "Google Chrome": "chrome",
@@ -32,6 +41,82 @@ WINDOWS_REGISTRY_BROWSER_NAMES = {
     "Pale Moon": "pale-moon",
     "Waterfox": "waterfox",
 }
+
+
+def _query_association(protocol: str, field: int) -> str | None:
+    """Return None only for a missing association. Other query failures raise OSError."""
+    if sys.platform != "win32":
+        raise OSError("Windows associations are unavailable")
+
+    # Indexing gives us a private function object without changing ctypes' shared prototype.
+    try:
+        query = ctypes.windll.shlwapi["AssocQueryStringW"]
+    except AttributeError as error:
+        raise OSError("AssocQueryStringW is unavailable") from error
+    query.argtypes = (
+        wintypes.DWORD,
+        wintypes.INT,
+        wintypes.LPCWSTR,
+        wintypes.LPCWSTR,
+        wintypes.LPWSTR,
+        wintypes.LPDWORD,
+    )
+    query.restype = wintypes.LONG
+    verb = "open" if field == ASSOCSTR_EXECUTABLE else None
+    args = (ASSOCF_IS_PROTOCOL | ASSOCF_INIT_IGNOREUNKNOWN, field, protocol, verb)
+    size = wintypes.DWORD()
+    status = query(*args, None, ctypes.byref(size))
+    if status & 0xFFFFFFFF == HRESULT_NO_ASSOCIATION:
+        return None
+    # A null output buffer returns S_FALSE and the required size in characters.
+    if status != 1 or not size.value:
+        raise OSError("Cannot determine association size")
+    value = ctypes.create_unicode_buffer(size.value)
+    if query(*args, value, ctypes.byref(size)) != 0 or not value.value:
+        raise OSError("Cannot read association")
+    return value.value
+
+
+def get_default() -> Browser | None:
+    """Match the current user's web handler to a browser installation."""
+    protocol = "https"
+    try:
+        executable = _query_association(protocol, ASSOCSTR_EXECUTABLE)
+        if executable is None:
+            # A registered handler (e.g. a packaged app) need not expose an executable.
+            if _query_association(protocol, ASSOCSTR_PROGID) is not None:
+                return None
+            protocol = "http"
+            executable = _query_association(protocol, ASSOCSTR_EXECUTABLE)
+    except OSError:
+        return None
+    if not executable or not PureWindowsPath(executable).is_absolute():
+        return None
+
+    with contextlib.suppress(OSError):
+        for browser in browsers():
+            if browser["path"] == executable:
+                return browser
+            # Match short paths and other aliases without assuming case insensitivity.
+            with contextlib.suppress(OSError):
+                if os.path.samefile(executable, browser["path"]):
+                    return browser
+
+    # Protocol handlers need not register in the legacy StartMenuInternet list.
+    if not os.path.isfile(executable):
+        return None
+    try:
+        name = _query_association(protocol, ASSOCSTR_FRIENDLYAPPNAME)
+    except OSError:
+        return None
+    if not name or name not in WINDOWS_REGISTRY_BROWSER_NAMES:
+        return None
+    version = ""
+    with contextlib.suppress(OSError):
+        version = _get_file_version(executable)
+    return Browser(
+        browser_type=WINDOWS_REGISTRY_BROWSER_NAMES[name], path=executable, display_name=name, version=version
+    )
 
 
 def browsers() -> Iterator[Browser]:  # type: ignore[return]

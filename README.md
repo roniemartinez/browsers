@@ -52,6 +52,7 @@ pip install pybrowsers
 - Detect browser on OSX
 - Detect browser on Linux
 - Detect browser on Windows
+- Get the current user's default browser
 - Launch browser with arguments
 - Launch and get browser by version with wildcard support
 
@@ -79,6 +80,15 @@ import browsers
 
 print(browsers.get("chrome"))
 # {'browser_type': 'chrome', 'path': '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'display_name': 'Google Chrome', 'version': '100.0.4896.127'}
+```
+
+### Get the default browser
+
+```python
+import browsers
+
+print(browsers.get_default())
+# {'browser_type': 'firefox', 'path': '/usr/bin/firefox', 'display_name': 'Firefox', 'version': '128.0'}
 ```
 
 ### Launch browser
